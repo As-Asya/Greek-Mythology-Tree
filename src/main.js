@@ -1,3 +1,4 @@
+
 import "./style.css";
 
 import cytoscape from "cytoscape";
@@ -12,26 +13,17 @@ import {
     setGraph,
     focusCharacter,
     setCompareMode,
-    clearSelection
+    clearSelection,
+    zoomToSelected
 } from "./graph.js";
 
 cytoscape.use(dagre);
 
 
-/* =========================
-ЗАПУСК
-========================= */
-
 async function start() {
-
-    /* =========================
-    ЗАВАНТАЖЕННЯ ДАНИХ
-    ========================= */
-
-    const response =
-        await fetch(
-            `${import.meta.env.BASE_URL}mythology.json`
-        );
+    const response = await fetch(
+        `${import.meta.env.BASE_URL}mythology.json`
+    );
 
     if (!response.ok) {
         throw new Error(
@@ -39,1080 +31,498 @@ async function start() {
         );
     }
 
-    const data =
-        await response.json();
+    const data = await response.json();
+    const isMobile = window.innerWidth <= 768;
 
+    // Персонажі
+    const characterNodes = data.characters.map(character => ({
+        data: {
+            id: character.id,
+            label: character.name,
+            type: character.type,
+            group: character.group,
+            power: character.power,
+            kind: "character"
+        }
+    }));
 
-    /* =========================
-    ВИЗНАЧЕННЯ ПРИСТРОЮ
-    ========================= */
+    // Вузли стосунків
+    const relationshipNodes = data.relationships.map(relationship => ({
+        data: {
+            id: `relationship-${relationship.id}`,
+            kind: "relationship"
+        },
+        classes: "relationship-node"
+    }));
 
-    const isMobile =
-        window.innerWidth <= 768;
-
-
-    /* =========================
-    ВУЗЛИ ПЕРСОНАЖІВ
-    ========================= */
-
-    const characterNodes =
-        data.characters.map(
-            (character) => ({
-                data: {
-                    id:
-                        character.id,
-
-                    label:
-                        character.name,
-
-                    type:
-                        character.type,
-
-                    group:
-                        character.group,
-
-                    power:
-                        character.power,
-
-                    kind:
-                        "character"
-                }
-            })
-        );
-
-
-    /* =========================
-    ВУЗЛИ СТОСУНКІВ
-    ========================= */
-
-    const relationshipNodes =
-        data.relationships.map(
-            (relationship) => ({
-                data: {
-                    id:
-                        `relationship-${relationship.id}`,
-
-                    kind:
-                        "relationship"
-                },
-
-                classes:
-                    "relationship-node"
-            })
-        );
-
-
-    /* =========================
-    РЕБРА
-    ========================= */
-
+    // Ребра
     const edges = [];
 
-    data.relationships.forEach(
-        (relationship) => {
+    data.relationships.forEach(relationship => {
+        const relationshipNodeId =
+            `relationship-${relationship.id}`;
 
-            const relationshipNodeId =
-                `relationship-${relationship.id}`;
-
-
-            /* =====================
-            ПАРТНЕРИ
-            ===================== */
-
-            relationship.partners.forEach(
-                (partnerId) => {
-
-                    edges.push({
-                        data: {
-                            id:
-                                `${partnerId}-${relationshipNodeId}`,
-
-                            source:
-                                partnerId,
-
-                            target:
-                                relationshipNodeId
-                        },
-
-                        classes:
-                            "relationship-edge"
-                    });
-                }
-            );
-
-
-            /* =====================
-            ДІТИ
-            ===================== */
-
-            data.characters
-                .filter(
-                    (character) =>
-                        character.relationship ===
-                        relationship.id
-                )
-                .forEach(
-                    (child) => {
-
-                        edges.push({
-                            data: {
-                                id:
-                                    `${relationshipNodeId}-${child.id}`,
-
-                                source:
-                                    relationshipNodeId,
-
-                                target:
-                                    child.id
-                            },
-
-                            classes:
-                                "child-edge"
-                        });
-                    }
-                );
-        }
-    );
-
-
-    /* =========================
-    КОЛЬОРИ ВУЗЛІВ
-    ========================= */
-
-    const nodeStyles = [];
-
-    Object.entries(
-        TYPES
-    ).forEach(
-        ([type]) => {
-
-            Object.entries(
-                GROUPS
-            ).forEach(
-                ([group, shades]) => {
-
-                    for (
-                        let power = 1;
-                        power <= 5;
-                        power++
-                    ) {
-
-                        nodeStyles.push({
-                            selector:
-                                `node[type="${type}"]` +
-                                `[group="${group}"]` +
-                                `[power="${power}"]`,
-
-                            style: {
-                                "background-color":
-                                    shades[power]
-                            }
-                        });
-                    }
-                }
-            );
-        }
-    );
-
-
-    /* =========================
-    АДАПТИВНІ ПАРАМЕТРИ
-    ========================= */
-
-    const characterWidth =
-        isMobile
-            ? 210
-            : 170;
-
-    const characterHeight =
-        isMobile
-            ? 90
-            : 75;
-
-    const characterFontSize =
-        isMobile
-            ? 20
-            : 18;
-
-    const characterTextWidth =
-        isMobile
-            ? 190
-            : 145;
-
-    const nodeSep =
-        isMobile
-            ? 30
-            : 85;
-
-    const rankSep =
-        isMobile
-            ? 75
-            : 170;
-
-    const edgeSep =
-        isMobile
-            ? 14
-            : 25;
-
-    const graphPadding =
-        isMobile
-            ? 15
-            : 80;
-
-
-    /* =========================
-    CYTOSCAPE
-    ========================= */
-
-    const cy =
-        cytoscape({
-
-            container:
-                document.getElementById(
-                    "cy"
-                ),
-
-            elements: [
-                ...characterNodes,
-                ...relationshipNodes,
-                ...edges
-            ],
-
-            style: [
-
-                /* =====================
-                ПЕРСОНАЖ
-                ===================== */
-
-                {
-                    selector:
-                        'node[kind="character"]',
-
-                    style: {
-
-                        label:
-                            "data(label)",
-
-                        shape:
-                            "round-rectangle",
-
-                        width:
-                            characterWidth,
-
-                        height:
-                            characterHeight,
-
-                        "background-color":
-                            "#F3EBDD",
-
-                        "border-width":
-                            2,
-
-                        "border-color":
-                            "#B89B5E",
-
-                        color:
-                            "#2B2B2B",
-
-                        "font-size":
-                            characterFontSize,
-
-                        "font-weight":
-                            "bold",
-
-                        "text-valign":
-                            "center",
-
-                        "text-halign":
-                            "center",
-
-                        "text-wrap":
-                            "wrap",
-
-                        "text-max-width":
-                            characterTextWidth
-                    }
+        relationship.partners.forEach(partnerId => {
+            edges.push({
+                data: {
+                    id: `${partnerId}-${relationshipNodeId}`,
+                    source: partnerId,
+                    target: relationshipNodeId
                 },
-
-
-                ...nodeStyles,
-
-
-                /* =====================
-                ВУЗОЛ СТОСУНКУ
-                ===================== */
-
-                {
-                    selector:
-                        ".relationship-node",
-
-                    style: {
-
-                        label:
-                            "",
-
-                        shape:
-                            "ellipse",
-
-                        width:
-                            10,
-
-                        height:
-                            10,
-
-                        "background-color":
-                            "#B89B5E",
-
-                        "border-width":
-                            1,
-
-                        "border-color":
-                            "#8C6A2F",
-
-                        opacity:
-                            0.9
-                    }
-                },
-
-
-                /* =====================
-                ВИБРАНИЙ ПЕРСОНАЖ
-                ===================== */
-
-                {
-                    selector:
-                        'node[kind="character"]:selected',
-
-                    style: {
-
-                        "border-width":
-                            5,
-
-                        "border-color":
-                            "#8C6A2F",
-
-                        "overlay-opacity":
-                            0
-                    }
-                },
-
-
-                /* =====================
-                ЗВИЧАЙНІ ПРЕДКИ
-                ===================== */
-
-                {
-                    selector:
-                        ".ancestor",
-
-                    style: {
-
-                        "background-color":
-                            "#FFE39A",
-
-                        "border-color":
-                            "#C28A00",
-
-                        "border-width":
-                            4
-                    }
-                },
-
-
-                /* =====================
-                ЗВИЧАЙНІ РЕБРА
-                ===================== */
-
-                {
-                    selector:
-                        "edge",
-
-                    style: {
-
-                        width:
-                            2,
-
-                        "line-color":
-                            "#AAA39A",
-
-                        "curve-style":
-                            "straight",
-
-                        "target-arrow-shape":
-                            "none",
-
-                        opacity:
-                            0.8
-                    }
-                },
-
-
-                /* =====================
-                РЕБРА СТОСУНКІВ
-                ===================== */
-
-                {
-                    selector:
-                        ".relationship-edge",
-
-                    style: {
-
-                        width:
-                            3,
-
-                        "line-color":
-                            "#B89B5E",
-
-                        "curve-style":
-                            "straight",
-
-                        "line-style":
-                            "solid",
-
-                        opacity:
-                            0.95
-                    }
-                },
-
-
-                /* =====================
-                РЕБРА ДІТЕЙ
-                ===================== */
-
-                {
-                    selector:
-                        ".child-edge",
-
-                    style: {
-
-                        width:
-                            2,
-
-                        "line-color":
-                            "#9C958B",
-
-                        "curve-style":
-                            "straight",
-
-                        "line-style":
-                            "solid",
-
-                        opacity:
-                            0.8
-                    }
-                },
-
-
-                /* =====================
-                ПРЕДКИ — РЕБРА
-                ===================== */
-
-                {
-                    selector:
-                        "edge.ancestor",
-
-                    style: {
-
-                        "line-color":
-                            "#C28A00",
-
-                        width:
-                            4,
-
-                        opacity:
-                            1
-                    }
-                },
-
-
-                /* =====================
-                ПОРІВНЯННЯ — ПЕРШИЙ
-                ===================== */
-
-                {
-                    selector:
-                        "node.compare-first",
-
-                    style: {
-
-                        "background-color":
-                            "#FFE39A",
-
-                        "border-color":
-                            "#C28A00",
-
-                        "border-width":
-                            4
-                    }
-                },
-
-
-                /* =====================
-                ПОРІВНЯННЯ — ДРУГИЙ
-                ===================== */
-
-                {
-                    selector:
-                        "node.compare-second",
-
-                    style: {
-
-                        "background-color":
-                            "#BFD9FF",
-
-                        "border-color":
-                            "#4F8BFF",
-
-                        "border-width":
-                            4
-                    }
-                },
-
-
-                /* =====================
-                ПОРІВНЯННЯ — СПІЛЬНІ
-                ===================== */
-
-                {
-                    selector:
-                        "node.compare-common",
-
-                    style: {
-
-                        "background-color":
-                            "#BFE8C5",
-
-                        "border-color":
-                            "#3F8F4D",
-
-                        "border-width":
-                            4
-                    }
-                },
-
-
-                /* =====================
-                РЕБРА ПЕРШОГО
-                ===================== */
-
-                {
-                    selector:
-                        "edge.compare-first",
-
-                    style: {
-
-                        "line-color":
-                            "#C28A00",
-
-                        width:
-                            4,
-
-                        opacity:
-                            1
-                    }
-                },
-
-
-                /* =====================
-                РЕБРА ДРУГОГО
-                ===================== */
-
-                {
-                    selector:
-                        "edge.compare-second",
-
-                    style: {
-
-                        "line-color":
-                            "#4F8BFF",
-
-                        width:
-                            4,
-
-                        opacity:
-                            1
-                    }
-                },
-
-
-                /* =====================
-                СПІЛЬНІ РЕБРА
-                ===================== */
-
-                {
-                    selector:
-                        "edge.compare-common",
-
-                    style: {
-
-                        "line-color":
-                            "#3F8F4D",
-
-                        width:
-                            4,
-
-                        opacity:
-                            1
-                    }
-                }
-            ],
-
-
-            /* =========================
-            LAYOUT
-            ========================= */
-
-            layout: {
-
-                name:
-                    "dagre",
-
-                rankDir:
-                    "TB",
-
-                nodeSep:
-                    nodeSep,
-
-                rankSep:
-                    rankSep,
-
-                edgeSep:
-                    edgeSep,
-
-                ranker:
-                    "network-simplex",
-
-                animate:
-                    false,
-
-                fit:
-                    true,
-
-                padding:
-                    graphPadding
-            }
+                classes: "relationship-edge"
+            });
         });
 
+        data.characters
+            .filter(character =>
+                character.relationship === relationship.id
+            )
+            .forEach(child => {
+                edges.push({
+                    data: {
+                        id: `${relationshipNodeId}-${child.id}`,
+                        source: relationshipNodeId,
+                        target: child.id
+                    },
+                    classes: "child-edge"
+                });
+            });
+    });
 
-    /* =========================
-    МОБІЛЬНИЙ МАСШТАБ
-    ========================= */
+    // Кольори вузлів
+    const nodeStyles = [];
 
-    if (isMobile) {
-
-        requestAnimationFrame(
-            () => {
-
-                cy.zoom(
-                    cy.zoom() * 1.45
-                );
-
-                cy.center();
+    Object.entries(TYPES).forEach(([type]) => {
+        Object.entries(GROUPS).forEach(([group, shades]) => {
+            for (let power = 1; power <= 5; power++) {
+                nodeStyles.push({
+                    selector:
+                        `node[type="${type}"]` +
+                        `[group="${group}"]` +
+                        `[power="${power}"]`,
+                    style: {
+                        "background-color": shades[power]
+                    }
+                });
             }
-        );
+        });
+    });
+
+    // Адаптивні параметри
+    const characterWidth = isMobile ? 210 : 170;
+    const characterHeight = isMobile ? 90 : 75;
+    const characterFontSize = isMobile ? 20 : 18;
+    const characterTextWidth = isMobile ? 190 : 145;
+
+    const nodeSep = isMobile ? 40 : 100;
+    const rankSep = isMobile ? 100 : 190;
+    const edgeSep = isMobile ? 20 : 40;
+    const graphPadding = isMobile ? 20 : 80;
+
+    // Створення графа
+    const cy = cytoscape({
+        container: document.getElementById("cy"),
+
+        elements: [
+            ...characterNodes,
+            ...relationshipNodes,
+            ...edges
+        ],
+
+        style: [
+            {
+                selector: 'node[kind="character"]',
+                style: {
+                    label: "data(label)",
+                    shape: "round-rectangle",
+                    width: characterWidth,
+                    height: characterHeight,
+                    "background-color": "#F3EBDD",
+                    "border-width": 2,
+                    "border-color": "#B89B5E",
+                    color: "#2B2B2B",
+                    "font-size": characterFontSize,
+                    "font-weight": "bold",
+                    "text-valign": "center",
+                    "text-halign": "center",
+                    "text-wrap": "wrap",
+                    "text-max-width": characterTextWidth
+                }
+            },
+
+            ...nodeStyles,
+
+            {
+                selector: ".relationship-node",
+                style: {
+                    label: "",
+                    shape: "ellipse",
+                    width: 10,
+                    height: 10,
+                    "background-color": "#B89B5E",
+                    "border-width": 1,
+                    "border-color": "#8C6A2F",
+                    opacity: 0.95
+                }
+            },
+
+            {
+                selector: 'node[kind="character"]:selected',
+                style: {
+                    "border-width": 5,
+                    "border-color": "#8C6A2F",
+                    "overlay-opacity": 0
+                }
+            },
+
+            // Предки
+            {
+                selector: ".ancestor",
+                style: {
+                    "background-color": "#FFE39A",
+                    "border-color": "#C28A00",
+                    "border-width": 4
+                }
+            },
+
+            // Звичайні ребра
+            {
+                selector: "edge",
+                style: {
+                    width: 2,
+                    "line-color": "#A69A86",
+                    "curve-style": "taxi",
+                    "taxi-direction": "downward",
+                    "taxi-turn": "50%",
+                    "target-arrow-shape": "none",
+                    opacity: 0.75
+                }
+            },
+
+            // Ребра стосунків
+            {
+                selector: ".relationship-edge",
+                style: {
+                    width: 3,
+                    "line-color": "#B18A48",
+                    "curve-style": "taxi",
+                    "taxi-direction": "downward",
+                    "taxi-turn": "50%",
+                    "line-style": "solid",
+                    opacity: 0.85
+                }
+            },
+
+            // Ребра дітей
+            {
+                selector: ".child-edge",
+                style: {
+                    width: 2,
+                    "line-color": "#9C8D78",
+                    "curve-style": "taxi",
+                    "taxi-direction": "downward",
+                    "taxi-turn": "50%",
+                    "line-style": "solid",
+                    opacity: 0.75
+                }
+            },
+
+            // Ребра предків
+            {
+                selector: "edge.ancestor",
+                style: {
+                    "line-color": "#C28A00",
+                    width: 4,
+                    opacity: 1
+                }
+            },
+
+            // Приглушені елементи
+            {
+                selector: ".dimmed",
+                style: {
+                    opacity: 0.38
+                }
+            },
+
+            // Перший персонаж у порівнянні
+            {
+                selector: "node.compare-first",
+                style: {
+                    "background-color": "#FFE39A",
+                    "border-color": "#C28A00",
+                    "border-width": 4,
+                    opacity: 1
+                }
+            },
+
+            // Другий персонаж у порівнянні
+            {
+                selector: "node.compare-second",
+                style: {
+                    "background-color": "#BFD9FF",
+                    "border-color": "#4F8BFF",
+                    "border-width": 4,
+                    opacity: 1
+                }
+            },
+
+            // Спільні предки
+            {
+                selector: "node.compare-common",
+                style: {
+                    "background-color": "#BFE8C5",
+                    "border-color": "#3F8F4D",
+                    "border-width": 4,
+                    opacity: 1
+                }
+            },
+
+            {
+                selector: "edge.compare-first",
+                style: {
+                    "line-color": "#C28A00",
+                    width: 4,
+                    opacity: 1
+                }
+            },
+
+            {
+                selector: "edge.compare-second",
+                style: {
+                    "line-color": "#4F8BFF",
+                    width: 4,
+                    opacity: 1
+                }
+            },
+
+            {
+                selector: "edge.compare-common",
+                style: {
+                    "line-color": "#3F8F4D",
+                    width: 4,
+                    opacity: 1
+                }
+            }
+        ],
+
+        layout: {
+            name: "dagre",
+            rankDir: "TB",
+            nodeSep,
+            rankSep,
+            edgeSep,
+            ranker: "network-simplex",
+            animate: false,
+            fit: true,
+            padding: graphPadding
+        },
+
+        minZoom: 0.08,
+        maxZoom: 3
+    });
+
+    // Початкове наближення на телефоні
+    if (isMobile) {
+        requestAnimationFrame(() => {
+            cy.zoom(cy.zoom() * 1.35);
+            cy.center();
+        });
     }
 
+    // Забороняємо перетягування вузлів
+    cy.nodes().ungrabify();
 
-    /* =========================
-    ЗАБОРОНА ПЕРЕТЯГУВАННЯ
-    ========================= */
+    // Передаємо граф у graph.js
+    setGraph(cy, data);
 
-    cy.nodes()
-        .ungrabify();
-
-
-    /* =========================
-    ПЕРЕДАЄМО ГРАФ У GRAPH.JS
-    ========================= */
-
-    setGraph(
-        cy,
-        data
-    );
-
-
-    /* =========================
-    КЛІК ПО ПЕРСОНАЖУ
-    ========================= */
-
+    // Вибір персонажа
     cy.on(
         "tap",
         'node[kind="character"]',
-        (event) => {
-
-            focusCharacter(
-                event.target.id()
-            );
+        event => {
+            focusCharacter(event.target.id());
         }
     );
 
+    // Натискання на порожнє місце
+    cy.on("tap", event => {
+        if (event.target !== cy) return;
+        clearSelection();
+    });
 
-    /* =========================
-    КЛІК ПО ПОРОЖНЬОМУ МІСЦЮ
-    ========================= */
+    // Пошук
+    const searchInput =
+        document.getElementById("searchInput");
 
-    cy.on(
-        "tap",
-        (event) => {
+    const searchResults =
+        document.getElementById("searchResults");
 
-            if (
-                event.target !== cy
-            ) {
+    if (searchInput && searchResults) {
+        searchInput.addEventListener("input", () => {
+            const query = searchInput.value
+                .trim()
+                .toLowerCase();
+
+            searchResults.innerHTML = "";
+
+            if (!query) return;
+
+            const matches = data.characters.filter(character =>
+                character.name.toLowerCase().includes(query)
+            );
+
+            if (matches.length === 0) {
+                const message = document.createElement("div");
+                message.className = "no-results";
+                message.textContent = "Нічого не знайдено";
+                searchResults.appendChild(message);
                 return;
             }
 
-            clearSelection();
-        }
-    );
+            matches.forEach(character => {
+                const button = document.createElement("button");
 
+                button.type = "button";
+                button.className = "search-result";
+                button.textContent = character.name;
 
-    /* =========================
-    ПОШУК
-    ========================= */
+                button.addEventListener("click", () => {
+                    focusCharacter(character.id);
 
-    const searchInput =
-        document.getElementById(
-            "searchInput"
-        );
+                    searchInput.value = "";
+                    searchResults.innerHTML = "";
+                });
 
-    const searchResults =
-        document.getElementById(
-            "searchResults"
-        );
-
-
-    if (
-        searchInput &&
-        searchResults
-    ) {
-
-        searchInput.addEventListener(
-            "input",
-            () => {
-
-                const query =
-                    searchInput.value
-                        .trim()
-                        .toLowerCase();
-
-                searchResults.innerHTML =
-                    "";
-
-
-                if (
-                    query === ""
-                ) {
-                    return;
-                }
-
-
-                const matches =
-                    data.characters.filter(
-                        (character) =>
-                            character.name
-                                .toLowerCase()
-                                .includes(
-                                    query
-                                )
-                    );
-
-
-                if (
-                    matches.length === 0
-                ) {
-
-                    const message =
-                        document.createElement(
-                            "div"
-                        );
-
-                    message.className =
-                        "no-results";
-
-                    message.textContent =
-                        "Нічого не знайдено";
-
-                    searchResults.appendChild(
-                        message
-                    );
-
-                    return;
-                }
-
-
-                matches.forEach(
-                    (character) => {
-
-                        const button =
-                            document.createElement(
-                                "button"
-                            );
-
-                        button.type =
-                            "button";
-
-                        button.className =
-                            "search-result";
-
-                        button.textContent =
-                            character.name;
-
-
-                        button.addEventListener(
-                            "click",
-                            () => {
-
-                                focusCharacter(
-                                    character.id
-                                );
-
-                                searchInput.value =
-                                    "";
-
-                                searchResults.innerHTML =
-                                    "";
-                            }
-                        );
-
-
-                        searchResults.appendChild(
-                            button
-                        );
-                    }
-                );
-            }
-        );
+                searchResults.appendChild(button);
+            });
+        });
     }
 
-
-    /* =========================
-    КНОПКИ
-    ========================= */
-
+    // Кнопки керування
     const zoomInButton =
-        document.getElementById(
-            "zoomInButton"
-        );
+        document.getElementById("zoomInButton");
 
     const zoomOutButton =
-        document.getElementById(
-            "zoomOutButton"
-        );
+        document.getElementById("zoomOutButton");
 
     const fitButton =
-        document.getElementById(
-            "fitButton"
-        );
+        document.getElementById("fitButton");
+
+    const focusButton =
+        document.getElementById("focusButton");
 
     const compareButton =
-        document.getElementById(
-            "compareButton"
-        );
+        document.getElementById("compareButton");
 
-
-    /* =========================
-    ЗБІЛЬШЕННЯ
-    ========================= */
-
+    // Збільшення
     if (zoomInButton) {
-
-        zoomInButton.addEventListener(
-            "click",
-            () => {
-
-                cy.zoom({
-                    level:
-                        cy.zoom() * 1.2,
-
-                    renderedPosition: {
-                        x:
-                            cy.width() / 2,
-
-                        y:
-                            cy.height() / 2
-                    }
-                });
-            }
-        );
+        zoomInButton.addEventListener("click", () => {
+            cy.zoom({
+                level: cy.zoom() * 1.2,
+                renderedPosition: {
+                    x: cy.width() / 2,
+                    y: cy.height() / 2
+                }
+            });
+        });
     }
 
-
-    /* =========================
-    ЗМЕНШЕННЯ
-    ========================= */
-
+    // Зменшення
     if (zoomOutButton) {
-
-        zoomOutButton.addEventListener(
-            "click",
-            () => {
-
-                cy.zoom({
-                    level:
-                        cy.zoom() / 1.2,
-
-                    renderedPosition: {
-                        x:
-                            cy.width() / 2,
-
-                        y:
-                            cy.height() / 2
-                    }
-                });
-            }
-        );
+        zoomOutButton.addEventListener("click", () => {
+            cy.zoom({
+                level: cy.zoom() / 1.2,
+                renderedPosition: {
+                    x: cy.width() / 2,
+                    y: cy.height() / 2
+                }
+            });
+        });
     }
 
-
-    /* =========================
-    FIT
-    ========================= */
-
+    // Показати весь граф
     if (fitButton) {
-
-        fitButton.addEventListener(
-            "click",
-            () => {
-
-                cy.fit(
-                    cy.elements(),
-                    isMobile
-                        ? 15
-                        : 80
-                );
-
-                if (isMobile) {
-
-                    cy.zoom(
-                        cy.zoom() * 1.45
-                    );
-
-                    cy.center();
-                }
-            }
-        );
-    }
-
-
-    /* =========================
-    РЕЖИМ ПОРІВНЯННЯ
-    ========================= */
-
-    if (
-        compareButton
-    ) {
-
-        compareButton.addEventListener(
-            "click",
-            () => {
-
-                const active =
-                    !compareButton.classList.contains(
-                        "compare-active"
-                    );
-
-
-                compareButton.classList.toggle(
-                    "compare-active",
-                    active
-                );
-
-
-                setCompareMode(
-                    active
-                );
-
-
-                if (
-                    !active
-                ) {
-                    clearSelection();
-                }
-            }
-        );
-    }
-
-
-    /* =========================
-    ІНФОРМАЦІЙНА ПАНЕЛЬ
-    ========================= */
-
-    const info =
-        document.getElementById(
-            "info"
-        );
-
-
-    /* =========================
-    ПОЗИЦІЯ КНОПОК
-    ========================= */
-
-    function updateInitialControlsPosition() {
-
-        if (
-            !info ||
-            window.innerWidth > 768
-        ) {
-            return;
-        }
-
-
-        const controls =
-            document.getElementById(
-                "controls"
+        fitButton.addEventListener("click", () => {
+            cy.fit(
+                cy.elements(),
+                isMobile ? 20 : 80
             );
 
-
-        if (!controls) {
-            return;
-        }
-
-
-        if (
-            info.classList.contains(
-                "info-closed"
-            )
-        ) {
-
-            controls.style.bottom =
-                "16px";
-
-            return;
-        }
-
-
-        const panelHeight =
-            info.getBoundingClientRect()
-                .height;
-
-
-        controls.style.bottom =
-            `${panelHeight + 12}px`;
+            if (isMobile) {
+                cy.zoom(cy.zoom() * 1.35);
+                cy.center();
+            }
+        });
     }
 
+    // Швидко повернутися до вибраного персонажа
+    if (focusButton) {
+        focusButton.addEventListener("click", () => {
+            zoomToSelected();
+        });
+    }
 
-    requestAnimationFrame(
-        updateInitialControlsPosition
-    );
+    // Режим порівняння
+    if (compareButton) {
+        compareButton.addEventListener("click", () => {
+            const active =
+                !compareButton.classList.contains("compare-active");
 
+            compareButton.classList.toggle(
+                "compare-active",
+                active
+            );
+
+            setCompareMode(active);
+
+            if (!active) {
+                clearSelection();
+            }
+        });
+    }
+
+    // Позиція кнопок відносно інформаційної панелі
+    const info = document.getElementById("info");
+    const controls = document.getElementById("controls");
+
+    function updateControlsPosition() {
+        if (!info || !controls || window.innerWidth > 768) {
+            return;
+        }
+
+        if (info.classList.contains("info-closed")) {
+            controls.style.bottom = "20px";
+            return;
+        }
+
+        const panelHeight =
+            info.getBoundingClientRect().height;
+
+        controls.style.bottom =
+            `${panelHeight + 14}px`;
+    }
+
+    requestAnimationFrame(updateControlsPosition);
 
     window.addEventListener(
         "resize",
-        updateInitialControlsPosition
+        updateControlsPosition
     );
+
+    if (info && controls) {
+        const observer = new MutationObserver(() => {
+            updateControlsPosition();
+        });
+
+        observer.observe(info, {
+            attributes: true,
+            childList: true,
+            subtree: true
+        });
+    }
 }
 
-
-/* =========================
-ЗАПУСК
-========================= */
-
-start().catch(
-    (error) => {
-
-        console.error(
-            "Помилка запуску:",
-            error
-        );
-    }
-);
+start().catch(error => {
+    console.error("Помилка запуску:", error);
+});

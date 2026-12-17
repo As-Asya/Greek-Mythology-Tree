@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+
+<!doctype html>
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
@@ -8,26 +9,23 @@
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>
-        Greek Mythology Tree
-    </title>
+    <meta
+        name="theme-color"
+        content="#F5F0E6"
+    >
+
+    <title>Greek Mythology Tree</title>
 </head>
 
 <body>
 
     <div id="layout">
 
-        <!-- =========================
-        ГРАФ
-        ========================= -->
-
+        <!-- Граф -->
         <div id="cy"></div>
 
 
-        <!-- =========================
-        ПОШУК
-        ========================= -->
-
+        <!-- Пошук -->
         <div id="search">
 
             <input
@@ -42,16 +40,14 @@
         </div>
 
 
-        <!-- =========================
-        КНОПКИ КЕРУВАННЯ
-        ========================= -->
-
+        <!-- Кнопки керування -->
         <div id="controls">
 
             <button
                 id="zoomOutButton"
                 type="button"
-                aria-label="Віддалити"
+                aria-label="Зменшити"
+                title="Зменшити"
             >
                 −
             </button>
@@ -59,7 +55,8 @@
             <button
                 id="zoomInButton"
                 type="button"
-                aria-label="Наблизити"
+                aria-label="Збільшити"
+                title="Збільшити"
             >
                 +
             </button>
@@ -67,16 +64,26 @@
             <button
                 id="fitButton"
                 type="button"
-                aria-label="Показати все дерево"
+                aria-label="Показати весь граф"
+                title="Показати весь граф"
             >
-                ⌂
+                ⛶
+            </button>
+
+            <button
+                id="focusButton"
+                type="button"
+                aria-label="Наблизити до вибраного персонажа"
+                title="Наблизити до вибраного персонажа"
+            >
+                ◎
             </button>
 
             <button
                 id="compareButton"
                 type="button"
-                aria-label="Порівняти родоводи"
-                aria-pressed="false"
+                aria-label="Режим порівняння"
+                title="Порівняння"
             >
                 ⇄
             </button>
@@ -84,25 +91,28 @@
         </div>
 
 
-        <!-- =========================
-        ІНФОРМАЦІЙНА ПАНЕЛЬ
-        ========================= -->
-
-        <aside id="info">
-
-            <div class="info-drag-handle"></div>
+        <!-- Інформаційна панель -->
+        <aside id="info" class="info-closed">
 
             <button
                 id="closeInfoButton"
                 type="button"
-                aria-label="Закрити панель"
+                aria-label="Закрити інформаційну панель"
             >
                 ×
             </button>
 
-            <p>
-                Оберіть персонажа
-            </p>
+            <div class="info-content">
+
+                <h2>Оберіть персонажа</h2>
+
+                <p>
+                    Натисніть на персонажа на графі,
+                    щоб побачити інформацію про нього
+                    та його родовід.
+                </p>
+
+            </div>
 
         </aside>
 

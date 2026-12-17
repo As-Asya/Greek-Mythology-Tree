@@ -1,3 +1,4 @@
+
 import { showCharacter } from "./ui.js";
 
 let cy = null;
@@ -7,326 +8,272 @@ let compareMode = false;
 let compareFirst = null;
 let compareSecond = null;
 
+let selectedCharacterId = null;
 
-/* =========================
-ВСТАНОВЛЕННЯ ГРАФА
-========================= */
 
-export function setGraph(
-    graph,
-    graphData
-) {
+// ========================================
+// ПІДКЛЮЧЕННЯ ГРАФА
+// ========================================
+
+export function setGraph(graph, graphData) {
     cy = graph;
     data = graphData;
 }
 
 
-/* =========================
-ОЧИЩЕННЯ ПІДСВІЧУВАННЯ
-========================= */
+// ========================================
+// ОТРИМАННЯ ДАНИХ
+// ========================================
 
-function clearHighlights() {
-    if (!cy) {
-        return;
-    }
+function getCharacter(id) {
+    if (!data) return null;
 
-    cy.elements().removeClass(
-        "ancestor"
-    );
-
-    cy.elements().removeClass(
-        "compare-first"
-    );
-
-    cy.elements().removeClass(
-        "compare-second"
-    );
-
-    cy.elements().removeClass(
-        "compare-common"
-    );
+    return data.characters.find(
+        character => character.id === id
+    ) || null;
 }
 
 
-/* =========================
-ОТРИМАТИ БАТЬКІВ ПЕРСОНАЖА
-========================= */
+function getRelationship(id) {
+    if (!data) return null;
 
-function getParentIds(
-    characterId
-) {
-    if (!data) {
-        return [];
-    }
+    return data.relationships.find(
+        relationship => relationship.id === id
+    ) || null;
+}
 
-    const character =
-        data.characters.find(
-            (item) =>
-                item.id ===
-                characterId
-        );
 
-    if (
-        !character ||
-        !character.relationship
-    ) {
+function getParentIds(characterId) {
+    const character = getCharacter(characterId);
+
+    if (!character || !character.relationship) {
         return [];
     }
 
     const relationship =
-        data.relationships.find(
-            (item) =>
-                item.id ===
-                character.relationship
-        );
+        getRelationship(character.relationship);
 
     if (!relationship) {
         return [];
     }
 
-    return relationship.partners;
+    return relationship.partners || [];
 }
 
 
-/* =========================
-ОТРИМАТИ ВСІХ ПРЕДКІВ
-========================= */
+// ========================================
+// ПОШУК ПРЕДКІВ
+// ========================================
 
-function getAncestors(
-    characterId
-) {
-    const ancestors =
-        new Set();
+function getAncestors(characterId) {
+    const ancestors = new Set();
 
-    function walk(
-        currentId
-    ) {
-        const parentIds =
-            getParentIds(
-                currentId
-            );
+    function walk(currentId) {
+        const parentIds = getParentIds(currentId);
 
-        parentIds.forEach(
-            (parentId) => {
-                if (
-                    ancestors.has(
-                        parentId
-                    )
-                ) {
-                    return;
-                }
+        parentIds.forEach(parentId => {
+            if (ancestors.has(parentId)) return;
 
-                ancestors.add(
-                    parentId
-                );
-
-                walk(
-                    parentId
-                );
-            }
-        );
+            ancestors.add(parentId);
+            walk(parentId);
+        });
     }
 
-    walk(
-        characterId
-    );
+    walk(characterId);
 
     return ancestors;
 }
 
 
-/* =========================
-ОТРИМАТИ ВСІ ВУЗЛИ РОДОВОДУ
-========================= */
+// ========================================
+// ОТРИМАННЯ ВСЬОГО РОДОВОДУ
+// ========================================
 
-function getLineageNodes(
-    characterId
-) {
-    const ancestors =
-        getAncestors(
-            characterId
-        );
-
-    return new Set([
+function getLineageElements(characterId) {
+    const characterIds = new Set([
         characterId,
-        ...ancestors
+        ...getAncestors(characterId)
     ]);
+
+    const relationshipIds = new Set();
+
+    characterIds.forEach(id => {
+        const character = getCharacter(id);
+
+        if (
+            character &&
+            character.relationship
+        ) {
+            relationshipIds.add(
+                `relationship-${character.relationship}`
+            );
+        }
+    });
+
+    const visibleNodeIds = new Set([
+        ...characterIds,
+        ...relationshipIds
+    ]);
+
+    return cy.elements().filter(element => {
+        if (element.isNode()) {
+            return visibleNodeIds.has(element.id());
+        }
+
+        const sourceId = element.source().id();
+        const targetId = element.target().id();
+
+        return (
+            visibleNodeIds.has(sourceId) &&
+            visibleNodeIds.has(targetId)
+        );
+    });
 }
 
 
-/* =========================
-ПІДСВІТИТИ ОДИН РІД
-========================= */
+// ========================================
+// ОЧИЩЕННЯ ПІДСВІЧУВАННЯ
+// ========================================
 
-function highlightLineage(
-    characterId,
-    className
-) {
-    if (!cy) {
-        return new Set();
-    }
+function clearHighlights() {
+    if (!cy) return;
 
-    const lineage =
-        getLineageNodes(
-            characterId
+    cy.elements().removeClass(
+        "ancestor compare-first compare-second compare-common dimmed"
+    );
+}
+
+
+// ========================================
+// ПРИГЛУШЕННЯ ІНШИХ ГІЛОК
+// ========================================
+
+function dimOutsideLineage(lineageElements) {
+    if (!cy) return;
+
+    const visibleIds = new Set();
+
+    lineageElements.forEach(element => {
+        visibleIds.add(element.id());
+    });
+
+    cy.elements().forEach(element => {
+        if (!visibleIds.has(element.id())) {
+            element.addClass("dimmed");
+        }
+    });
+}
+
+
+// ========================================
+// ПІДСВІЧУВАННЯ ПРЕДКІВ
+// ========================================
+
+function highlightAncestors(characterId) {
+    const ancestors = getAncestors(characterId);
+
+    ancestors.forEach(id => {
+        const node = cy.getElementById(id);
+
+        if (!node.empty()) {
+            node.addClass("ancestor");
+        }
+    });
+}
+
+
+// ========================================
+// ПОКАЗ ІНФОРМАЦІЇ
+// ========================================
+
+function showCharacterById(characterId) {
+    const character = getCharacter(characterId);
+
+    if (!character) return;
+
+    showCharacter(
+        character,
+        data,
+        focusCharacter
+    );
+}
+
+
+// ========================================
+// НАБЛИЖЕННЯ ДО ПЕРСОНАЖА
+// ========================================
+
+function centerOnCharacter(characterId) {
+    if (!cy || !characterId) return;
+
+    const node = cy.getElementById(characterId);
+
+    if (node.empty()) return;
+
+    const mobile = window.innerWidth <= 768;
+
+    cy.animate(
+        {
+            center: {
+                eles: node
+            },
+
+            zoom: mobile ? 0.95 : 1.1
+        },
+        {
+            duration: 450,
+            easing: "ease-in-out-cubic"
+        }
+    );
+}
+
+
+// ========================================
+// КНОПКА НАБЛИЖЕННЯ
+// ========================================
+
+export function zoomToSelected() {
+    if (!cy || !selectedCharacterId) return;
+
+    centerOnCharacter(selectedCharacterId);
+}
+
+
+// ========================================
+// СПІЛЬНІ ПРЕДКИ
+// ========================================
+
+function highlightCommonAncestors(firstId, secondId) {
+    const firstAncestors = getAncestors(firstId);
+    const secondAncestors = getAncestors(secondId);
+
+    const commonAncestors = [];
+
+    firstAncestors.forEach(id => {
+        if (secondAncestors.has(id)) {
+            commonAncestors.push(id);
+        }
+    });
+
+    commonAncestors.forEach(id => {
+        const node = cy.getElementById(id);
+
+        if (node.empty()) return;
+
+        node.removeClass(
+            "compare-first compare-second ancestor dimmed"
         );
 
-    lineage.forEach(
-        (nodeId) => {
-            const node =
-                cy.getElementById(
-                    nodeId
-                );
+        node.addClass("compare-common");
+    });
 
-            if (
-                !node.empty()
-            ) {
-                node.addClass(
-                    className
-                );
-            }
-        }
-    );
-
-    /*
-    Підсвічуємо реальні ребра,
-    які належать цьому родоводу.
-    */
-
-    cy.edges().forEach(
-        (edge) => {
-            const sourceId =
-                edge.source().id();
-
-            const targetId =
-                edge.target().id();
-
-            /*
-            Вузол relationship знаходиться
-            між батьками та дитиною.
-            */
-
-            if (
-                lineage.has(
-                    sourceId
-                ) ||
-                lineage.has(
-                    targetId
-                )
-            ) {
-                edge.addClass(
-                    className
-                );
-            }
-        }
-    );
-
-    return lineage;
+    return commonAncestors;
 }
 
 
-/* =========================
-СПІЛЬНІ ПРЕДКИ
-========================= */
-
-function highlightCommonAncestors(
-    firstLineage,
-    secondLineage
-) {
-    if (!cy) {
-        return;
-    }
-
-    const common =
-        new Set();
-
-    firstLineage.forEach(
-        (nodeId) => {
-            if (
-                secondLineage.has(
-                    nodeId
-                )
-            ) {
-                common.add(
-                    nodeId
-                );
-            }
-        }
-    );
-
-    /*
-    Спільні персонажі стають зеленими.
-    */
-
-    common.forEach(
-        (nodeId) => {
-            const node =
-                cy.getElementById(
-                    nodeId
-                );
-
-            if (
-                node.empty()
-            ) {
-                return;
-            }
-
-            node.removeClass(
-                "compare-first"
-            );
-
-            node.removeClass(
-                "compare-second"
-            );
-
-            node.addClass(
-                "compare-common"
-            );
-        }
-    );
-
-    /*
-    Зеленими стають тільки ті ребра,
-    які повністю належать спільній
-    частині родоводу.
-    */
-
-    cy.edges().forEach(
-        (edge) => {
-            const sourceId =
-                edge.source().id();
-
-            const targetId =
-                edge.target().id();
-
-            if (
-                common.has(
-                    sourceId
-                ) &&
-                common.has(
-                    targetId
-                )
-            ) {
-                edge.removeClass(
-                    "compare-first"
-                );
-
-                edge.removeClass(
-                    "compare-second"
-                );
-
-                edge.addClass(
-                    "compare-common"
-                );
-            }
-        }
-    );
-}
-
-
-/* =========================
-ПОКАЗАТИ ПОРІВНЯННЯ
-========================= */
+// ========================================
+// РЕЖИМ ПОРІВНЯННЯ
+// ========================================
 
 function renderComparison() {
     if (
@@ -340,404 +287,222 @@ function renderComparison() {
     clearHighlights();
 
     const firstLineage =
-        highlightLineage(
-            compareFirst,
-            "compare-first"
-        );
+        getLineageElements(compareFirst);
 
     const secondLineage =
-        highlightLineage(
-            compareSecond,
-            "compare-second"
-        );
+        getLineageElements(compareSecond);
 
+    const visibleIds = new Set();
+
+    firstLineage.forEach(element => {
+        visibleIds.add(element.id());
+    });
+
+    secondLineage.forEach(element => {
+        visibleIds.add(element.id());
+    });
+
+    // Приглушуємо все поза двома родоводами
+    cy.elements().forEach(element => {
+        if (!visibleIds.has(element.id())) {
+            element.addClass("dimmed");
+        }
+    });
+
+    // Підсвічуємо перший родовід
+    firstLineage.addClass("compare-first");
+
+    // Підсвічуємо другий родовід
+    secondLineage.addClass("compare-second");
+
+    // Підсвічуємо спільних предків
     highlightCommonAncestors(
-        firstLineage,
-        secondLineage
+        compareFirst,
+        compareSecond
     );
 
-    /*
-    Самі обрані персонажі
-    теж залишаються видимими.
-    */
-
+    // Самі персонажі мають залишатися помітними
     const firstNode =
-        cy.getElementById(
-            compareFirst
-        );
+        cy.getElementById(compareFirst);
 
     const secondNode =
-        cy.getElementById(
-            compareSecond
-        );
+        cy.getElementById(compareSecond);
 
-    if (
-        !firstNode.empty()
-    ) {
+    if (!firstNode.empty()) {
+        firstNode.removeClass("dimmed");
         firstNode.select();
     }
 
-    if (
-        !secondNode.empty()
-    ) {
+    if (!secondNode.empty()) {
+        secondNode.removeClass("dimmed");
         secondNode.select();
     }
+
+    // Показуємо інформацію про другого персонажа
+    showCharacterById(compareSecond);
+
+    // Показуємо обидва родоводи в межах екрана
+    const combinedLineage =
+        firstLineage.union(secondLineage);
+
+    cy.animate(
+        {
+            fit: {
+                eles: combinedLineage,
+                padding: 70
+            }
+        },
+        {
+            duration: 450
+        }
+    );
 }
 
 
-/* =========================
-ВИБІР ПЕРСОНАЖА
-В РЕЖИМІ ПОРІВНЯННЯ
-========================= */
+// ========================================
+// ВИБІР ДЛЯ ПОРІВНЯННЯ
+// ========================================
 
-export function selectForComparison(
-    id
-) {
-    if (
-        !compareMode ||
-        !cy ||
-        !data
-    ) {
-        return;
-    }
+function selectForComparison(characterId) {
+    if (!cy) return;
 
-    const node =
-        cy.getElementById(
-            id
-        );
+    const node = cy.getElementById(characterId);
 
-    if (
-        node.empty()
-    ) {
-        return;
-    }
+    if (node.empty()) return;
 
-    /*
-    Перший персонаж.
-    */
+    selectedCharacterId = characterId;
 
-    if (
-        !compareFirst
-    ) {
-        compareFirst =
-            id;
-
-        compareSecond =
-            null;
-
-        cy.elements()
-            .unselect();
+    if (!compareFirst) {
+        compareFirst = characterId;
+        compareSecond = null;
 
         clearHighlights();
 
+        cy.nodes().unselect();
+
+        const lineage =
+            getLineageElements(characterId);
+
+        lineage.addClass("compare-first");
+
+        dimOutsideLineage(lineage);
+
         node.select();
 
-        highlightLineage(
-            compareFirst,
-            "compare-first"
-        );
-
-        showCharacterById(
-            id
-        );
+        showCharacterById(characterId);
 
         return;
     }
 
-    /*
-    Якщо натиснули першого
-    ще раз — нічого не робимо.
-    */
-
-    if (
-        id === compareFirst
-    ) {
+    if (characterId === compareFirst) {
         return;
     }
 
-    /*
-    Другий персонаж.
-    */
-
-    if (
-        !compareSecond
-    ) {
-        compareSecond =
-            id;
-
-        renderComparison();
-
-        showCharacterById(
-            id
-        );
-
-        return;
-    }
-
-    /*
-    Якщо вже є два персонажі,
-    новий клік замінює другого.
-    */
-
-    compareSecond =
-        id;
+    compareSecond = characterId;
 
     renderComparison();
-
-    showCharacterById(
-        id
-    );
 }
 
 
-/* =========================
-ПОКАЗ ПАНЕЛІ ПЕРСОНАЖА
-========================= */
+// ========================================
+// УВІМКНЕННЯ / ВИМКНЕННЯ ПОРІВНЯННЯ
+// ========================================
 
-function showCharacterById(
-    id
-) {
-    if (!data) {
-        return;
-    }
+export function setCompareMode(enabled) {
+    compareMode = enabled;
 
-    const character =
-        data.characters.find(
-            (item) =>
-                item.id ===
-                id
-        );
+    compareFirst = null;
+    compareSecond = null;
 
-    if (!character) {
-        return;
-    }
-
-    showCharacter(
-        character,
-        data,
-        focusCharacter
-    );
-}
-
-
-/* =========================
-РЕЖИМ ПОРІВНЯННЯ
-========================= */
-
-export function setCompareMode(
-    enabled
-) {
-    compareMode =
-        enabled;
-
-    compareFirst =
-        null;
-
-    compareSecond =
-        null;
+    selectedCharacterId = null;
 
     clearHighlights();
 
     if (cy) {
-        cy.elements()
-            .unselect();
+        cy.nodes().unselect();
     }
 }
 
-
-/* =========================
-СТАН РЕЖИМУ
-========================= */
 
 export function isCompareMode() {
     return compareMode;
 }
 
 
-/* =========================
-ЗВИЧАЙНЕ ПІДСВІЧУВАННЯ ПРЕДКІВ
-========================= */
+// ========================================
+// ВИБІР ПЕРСОНАЖА
+// ========================================
 
-function highlightAncestors(
-    node
-) {
-    if (
-        node.hasClass(
-            "ancestor"
-        )
-    ) {
+export function focusCharacter(characterId) {
+    if (!cy || !data) return;
+
+    const node = cy.getElementById(characterId);
+
+    if (node.empty()) return;
+
+    // У режимі порівняння працює окрема логіка
+    if (compareMode) {
+        selectForComparison(characterId);
         return;
     }
 
-    node.addClass(
-        "ancestor"
-    );
-
-    if (
-        node.data("kind") ===
-        "character"
-    ) {
-        const character =
-            data.characters.find(
-                (item) =>
-                    item.id ===
-                    node.id()
-            );
-
-        if (
-            !character?.relationship
-        ) {
-            return;
-        }
-
-        const relationshipNode =
-            cy.getElementById(
-                `relationship-${character.relationship}`
-            );
-
-        if (
-            relationshipNode.empty()
-        ) {
-            return;
-        }
-
-        relationshipNode
-            .incomers("edge")
-            .forEach(
-                (edge) => {
-                    edge.addClass(
-                        "ancestor"
-                    );
-
-                    highlightAncestors(
-                        edge.source()
-                    );
-                }
-            );
-    }
-
-    if (
-        node.data("kind") ===
-        "relationship"
-    ) {
-        node.incomers("edge")
-            .forEach(
-                (edge) => {
-                    edge.addClass(
-                        "ancestor"
-                    );
-
-                    highlightAncestors(
-                        edge.source()
-                    );
-                }
-            );
-    }
-}
-
-
-/* =========================
-FOCUS ПЕРСОНАЖА
-========================= */
-
-export function focusCharacter(
-    id
-) {
-    if (
-        !cy ||
-        !data
-    ) {
-        return;
-    }
-
-    const node =
-        cy.getElementById(
-            id
-        );
-
-    if (
-        node.empty()
-    ) {
-        return;
-    }
-
-    /*
-    У режимі порівняння
-    працює інша логіка.
-    */
-
-    if (
-        compareMode
-    ) {
-        selectForComparison(
-            id
-        );
-
-        return;
-    }
+    selectedCharacterId = characterId;
 
     clearHighlights();
 
-    cy.elements()
-        .unselect();
+    cy.nodes().unselect();
 
     node.select();
 
-    highlightAncestors(
-        node
-    );
+    // Підсвічуємо предків
+    highlightAncestors(characterId);
 
-    showCharacterById(
-        id
-    );
+    // Залишаємо видимим родовід
+    const lineage =
+        getLineageElements(characterId);
+
+    dimOutsideLineage(lineage);
+
+    // Відкриваємо інформаційну панель
+    showCharacterById(characterId);
+
+    // ВАЖЛИВО:
+    // Автоматичного наближення тут немає.
+    // Для наближення потрібно натиснути кнопку ◎.
 }
 
 
-/* =========================
-ПОВНЕ СКИДАННЯ
-========================= */
+// ========================================
+// ОЧИЩЕННЯ ВИБОРУ
+// ========================================
 
 export function clearSelection() {
-    compareFirst =
-        null;
+    if (!cy) return;
 
-    compareSecond =
-        null;
+    selectedCharacterId = null;
+
+    compareFirst = null;
+    compareSecond = null;
 
     clearHighlights();
 
-    if (cy) {
-        cy.elements()
-            .unselect();
-    }
+    cy.nodes().unselect();
 
-    const info =
-        document.getElementById(
-            "info"
-        );
+    const info = document.getElementById("info");
 
     if (info) {
-        info.classList.add(
-            "info-closed"
-        );
-
-        info.style.transform =
-            "";
-
-        info.style.transition =
-            "";
+        info.classList.add("info-closed");
+        info.style.transform = "";
+        info.style.transition = "";
     }
 
     const controls =
-        document.getElementById(
-            "controls"
-        );
+        document.getElementById("controls");
 
     if (
         controls &&
         window.innerWidth <= 768
     ) {
-        controls.style.bottom =
-            "20px";
+        controls.style.bottom = "20px";
     }
 }
