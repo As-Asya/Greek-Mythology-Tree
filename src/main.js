@@ -20,6 +20,10 @@ import {
 cytoscape.use(dagre);
 
 
+// ========================================
+// ЗАПУСК ЗАСТОСУНКУ
+// ========================================
+
 async function start() {
     const response = await fetch(
         `${import.meta.env.BASE_URL}mythology.json`
@@ -32,9 +36,14 @@ async function start() {
     }
 
     const data = await response.json();
+
     const isMobile = window.innerWidth <= 768;
 
-    // Персонажі
+
+    // ========================================
+    // ВУЗЛИ ПЕРСОНАЖІВ
+    // ========================================
+
     const characterNodes = data.characters.map(character => ({
         data: {
             id: character.id,
@@ -46,16 +55,26 @@ async function start() {
         }
     }));
 
-    // Вузли стосунків
-    const relationshipNodes = data.relationships.map(relationship => ({
-        data: {
-            id: `relationship-${relationship.id}`,
-            kind: "relationship"
-        },
-        classes: "relationship-node"
-    }));
 
-    // Ребра
+    // ========================================
+    // ВУЗЛИ СТОСУНКІВ
+    // ========================================
+
+    const relationshipNodes = data.relationships.map(
+        relationship => ({
+            data: {
+                id: `relationship-${relationship.id}`,
+                kind: "relationship"
+            },
+            classes: "relationship-node"
+        })
+    );
+
+
+    // ========================================
+    // РЕБРА
+    // ========================================
+
     const edges = [];
 
     data.relationships.forEach(relationship => {
@@ -89,26 +108,32 @@ async function start() {
             });
     });
 
-    // Кольори вузлів
+
+    // ========================================
+    // КОЛЬОРИ ЗА ТИПАМИ ТА ГРУПАМИ
+    // ========================================
+
     const nodeStyles = [];
 
     Object.entries(TYPES).forEach(([type]) => {
-        Object.entries(GROUPS).forEach(([group, shades]) => {
-            for (let power = 1; power <= 5; power++) {
-                nodeStyles.push({
-                    selector:
-                        `node[type="${type}"]` +
-                        `[group="${group}"]` +
-                        `[power="${power}"]`,
-                    style: {
-                        "background-color": shades[power]
-                    }
-                });
-            }
+        Object.entries(GROUPS).forEach(([group, color]) => {
+            nodeStyles.push({
+                selector:
+                    `node[type="${type}"]` +
+                    `[group="${group}"]`,
+
+                style: {
+                    "background-color": color
+                }
+            });
         });
     });
 
-    // Адаптивні параметри
+
+    // ========================================
+    // АДАПТИВНІ ПАРАМЕТРИ
+    // ========================================
+
     const characterWidth = isMobile ? 210 : 170;
     const characterHeight = isMobile ? 90 : 75;
     const characterFontSize = isMobile ? 20 : 18;
@@ -119,7 +144,11 @@ async function start() {
     const edgeSep = isMobile ? 20 : 40;
     const graphPadding = isMobile ? 20 : 80;
 
-    // Створення графа
+
+    // ========================================
+    // СТВОРЕННЯ ГРАФА
+    // ========================================
+
     const cy = cytoscape({
         container: document.getElementById("cy"),
 
@@ -132,154 +161,434 @@ async function start() {
         style: [
             {
                 selector: 'node[kind="character"]',
+
                 style: {
                     label: "data(label)",
                     shape: "round-rectangle",
+
                     width: characterWidth,
                     height: characterHeight,
+
                     "background-color": "#F3EBDD",
+
                     "border-width": 2,
                     "border-color": "#B89B5E",
+
                     color: "#2B2B2B",
+
                     "font-size": characterFontSize,
                     "font-weight": "bold",
+
                     "text-valign": "center",
                     "text-halign": "center",
+
                     "text-wrap": "wrap",
-                    "text-max-width": characterTextWidth
+                    "text-max-width": characterTextWidth,
+
+                    "overlay-opacity": 0
                 }
             },
 
             ...nodeStyles,
 
+
+            // ========================================
+            // ВУЗЛИ СТОСУНКІВ
+            // ========================================
+
             {
                 selector: ".relationship-node",
+
                 style: {
                     label: "",
                     shape: "ellipse",
+
                     width: 10,
                     height: 10,
+
                     "background-color": "#B89B5E",
+
                     "border-width": 1,
                     "border-color": "#8C6A2F",
+
                     opacity: 0.95
                 }
             },
 
+
+            // ========================================
+            // ВИБРАНИЙ ПЕРСОНАЖ
+            // ЗВИЧАЙНИЙ РЕЖИМ
+            // ========================================
+
             {
-                selector: 'node[kind="character"]:selected',
+                selector: "node.current-character",
+
                 style: {
+                    "background-color": "#E8BD63",
+                    "border-color": "#795016",
                     "border-width": 5,
-                    "border-color": "#8C6A2F",
-                    "overlay-opacity": 0
-                }
-            },
 
-            // Предки
-            {
-                selector: ".ancestor",
-                style: {
-                    "background-color": "#FFE39A",
-                    "border-color": "#C28A00",
-                    "border-width": 4
-                }
-            },
+                    width: isMobile ? 225 : 185,
+                    height: isMobile ? 100 : 85,
 
-            // Звичайні ребра
-            {
-                selector: "edge",
-                style: {
-                    width: 2,
-                    "line-color": "#A69A86",
-                    "curve-style": "taxi",
-                    "taxi-direction": "downward",
-                    "taxi-turn": "50%",
-                    "target-arrow-shape": "none",
-                    opacity: 0.75
-                }
-            },
+                    "font-size": isMobile ? 22 : 20,
 
-            // Ребра стосунків
-            {
-                selector: ".relationship-edge",
-                style: {
-                    width: 3,
-                    "line-color": "#B18A48",
-                    "curve-style": "taxi",
-                    "taxi-direction": "downward",
-                    "taxi-turn": "50%",
-                    "line-style": "solid",
-                    opacity: 0.85
-                }
-            },
+                    "shadow-blur": 22,
+                    "shadow-color": "#8C6A2F",
+                    "shadow-opacity": 0.45,
+                    "shadow-offset-x": 0,
+                    "shadow-offset-y": 3,
 
-            // Ребра дітей
-            {
-                selector: ".child-edge",
-                style: {
-                    width: 2,
-                    "line-color": "#9C8D78",
-                    "curve-style": "taxi",
-                    "taxi-direction": "downward",
-                    "taxi-turn": "50%",
-                    "line-style": "solid",
-                    opacity: 0.75
-                }
-            },
-
-            // Ребра предків
-            {
-                selector: "edge.ancestor",
-                style: {
-                    "line-color": "#C28A00",
-                    width: 4,
+                    "z-index": 999,
                     opacity: 1
                 }
             },
 
-            // Приглушені елементи
+
+            // ========================================
+            // БЕЗПОСЕРЕДНІ БАТЬКИ
+            // ЗВИЧАЙНИЙ РЕЖИМ
+            // ========================================
+
+            {
+                selector: "node.parent",
+
+                style: {
+                    "background-color": "#D8B477",
+                    "border-color": "#80551F",
+                    "border-width": 4,
+
+                    opacity: 1,
+                    "z-index": 100
+                }
+            },
+
+
+            // ========================================
+            // ДАЛЬНІШІ ПРЕДКИ
+            // ЗВИЧАЙНИЙ РЕЖИМ
+            // ========================================
+
+            {
+                selector: "node.ancestor",
+
+                style: {
+                    "background-color": "#F8EDCF",
+                    "border-color": "#D8C18D",
+                    "border-width": 3,
+
+                    color: "#51452F",
+
+                    opacity: 1
+                }
+            },
+
+
+            // ========================================
+            // ВИБРАНИЙ ВУЗОЛ
+            // ========================================
+
+            {
+                selector: 'node[kind="character"]:selected',
+
+                style: {
+                    "border-width": 5,
+                    "border-color": "#795016",
+                    "overlay-opacity": 0
+                }
+            },
+
+
+            // ========================================
+            // ЗВИЧАЙНІ РЕБРА
+            // ========================================
+
+            {
+                selector: "edge",
+
+                style: {
+                    width: 2,
+                    "line-color": "#A69A86",
+
+                    "curve-style": "taxi",
+                    "taxi-direction": "downward",
+                    "taxi-turn": "50%",
+
+                    "target-arrow-shape": "none",
+
+                    opacity: 0.75
+                }
+            },
+
+
+            // ========================================
+            // РЕБРА СТОСУНКІВ
+            // ========================================
+
+            {
+                selector: ".relationship-edge",
+
+                style: {
+                    width: 3,
+                    "line-color": "#B18A48",
+
+                    "curve-style": "taxi",
+                    "taxi-direction": "downward",
+                    "taxi-turn": "50%",
+
+                    "line-style": "solid",
+
+                    opacity: 0.85
+                }
+            },
+
+
+            // ========================================
+            // РЕБРА ДІТЕЙ
+            // ========================================
+
+            {
+                selector: ".child-edge",
+
+                style: {
+                    width: 2,
+                    "line-color": "#9C8D78",
+
+                    "curve-style": "taxi",
+                    "taxi-direction": "downward",
+                    "taxi-turn": "50%",
+
+                    "line-style": "solid",
+
+                    opacity: 0.75
+                }
+            },
+
+
+            // ========================================
+            // РЕБРА ПРЕДКІВ
+            // ========================================
+
+            {
+                selector: "edge.ancestor",
+
+                style: {
+                    "line-color": "#C29A51",
+                    width: 3,
+                    opacity: 1
+                }
+            },
+
+
+            // ========================================
+            // ПРИГЛУШЕНІ ЕЛЕМЕНТИ
+            // ========================================
+
             {
                 selector: ".dimmed",
+
                 style: {
                     opacity: 0.38
                 }
             },
 
-            // Перший персонаж у порівнянні
+
+            // ========================================
+            // ПЕРШИЙ РОДОВІД
+            // ========================================
+
             {
                 selector: "node.compare-first",
+
                 style: {
                     "background-color": "#FFE39A",
                     "border-color": "#C28A00",
                     "border-width": 4,
+
                     opacity: 1
                 }
             },
 
-            // Другий персонаж у порівнянні
+
+            // ========================================
+            // ДРУГИЙ РОДОВІД
+            // ========================================
+
             {
                 selector: "node.compare-second",
+
                 style: {
                     "background-color": "#BFD9FF",
                     "border-color": "#4F8BFF",
                     "border-width": 4,
+
                     opacity: 1
                 }
             },
 
-            // Спільні предки
+
+            // ========================================
+            // ДАЛЬНІШІ ПРЕДКИ ПЕРШОГО ПЕРСОНАЖА
+            // ========================================
+
             {
-                selector: "node.compare-common",
+                selector: "node.compare-first-ancestor",
+
                 style: {
-                    "background-color": "#BFE8C5",
-                    "border-color": "#3F8F4D",
-                    "border-width": 4,
+                    "background-color": "#F8EDCF",
+                    "border-color": "#D8C18D",
+                    "border-width": 3,
+
+                    color: "#51452F",
+
                     opacity: 1
                 }
             },
+
+
+            // ========================================
+            // ДАЛЬНІШІ ПРЕДКИ ДРУГОГО ПЕРСОНАЖА
+            // ========================================
+
+            {
+                selector: "node.compare-second-ancestor",
+
+                style: {
+                    "background-color": "#E2ECFA",
+                    "border-color": "#A9C2E5",
+                    "border-width": 3,
+
+                    color: "#34465F",
+
+                    opacity: 1
+                }
+            },
+
+
+            // ========================================
+            // СПІЛЬНІ ПРЕДКИ
+            // ========================================
+
+            {
+                selector: "node.compare-common",
+
+                style: {
+                    "background-color": "#D6E8D5",
+                    "border-color": "#66866A",
+                    "border-width": 4,
+
+                    color: "#263B2A",
+
+                    opacity: 1
+                }
+            },
+
+
+            // ========================================
+            // БЕЗПОСЕРЕДНІ БАТЬКИ ПЕРШОГО
+            // ========================================
+
+            {
+                selector: "node.compare-first-parent",
+
+                style: {
+                    "background-color": "#D8B477",
+                    "border-color": "#80551F",
+                    "border-width": 5,
+
+                    opacity: 1,
+                    "z-index": 100
+                }
+            },
+
+
+            // ========================================
+            // БЕЗПОСЕРЕДНІ БАТЬКИ ДРУГОГО
+            // ========================================
+
+            {
+                selector: "node.compare-second-parent",
+
+                style: {
+                    "background-color": "#8FB8ED",
+                    "border-color": "#3F70AD",
+                    "border-width": 5,
+
+                    opacity: 1,
+                    "z-index": 100
+                }
+            },
+
+
+            // ========================================
+            // СПІЛЬНІ БЕЗПОСЕРЕДНІ БАТЬКИ
+            // ========================================
+
+            {
+                selector: "node.compare-common-parent",
+
+                style: {
+                    "background-color": "#8EAD91",
+                    "border-color": "#66866A",
+                    "border-width": 5,
+
+                    color: "#263B2A",
+
+                    opacity: 1,
+                    "z-index": 110
+                }
+            },
+
+
+            // ========================================
+            // ВИБРАНИЙ ПЕРШИЙ ПЕРСОНАЖ
+            // ПРІОРИТЕТ НАД КОЛЬОРАМИ ПРЕДКІВ
+            // ========================================
+
+            {
+                selector: "node.compare-selected-first",
+
+                style: {
+                    "background-color": "#FFE39A",
+                    "border-color": "#C28A00",
+                    "border-width": 5,
+
+                    color: "#2B2B2B",
+
+                    opacity: 1,
+                    "z-index": 999
+                }
+            },
+
+
+            // ========================================
+            // ВИБРАНИЙ ДРУГИЙ ПЕРСОНАЖ
+            // ========================================
+
+            {
+                selector: "node.compare-selected-second",
+
+                style: {
+                    "background-color": "#BFD9FF",
+                    "border-color": "#4F8BFF",
+                    "border-width": 5,
+
+                    color: "#2B2B2B",
+
+                    opacity: 1,
+                    "z-index": 999
+                }
+            },
+
+
+            // ========================================
+            // РЕБРА ПЕРШОГО РОДОВОДУ
+            // ========================================
 
             {
                 selector: "edge.compare-first",
+
                 style: {
                     "line-color": "#C28A00",
                     width: 4,
@@ -287,8 +596,14 @@ async function start() {
                 }
             },
 
+
+            // ========================================
+            // РЕБРА ДРУГОГО РОДОВОДУ
+            // ========================================
+
             {
                 selector: "edge.compare-second",
+
                 style: {
                     "line-color": "#4F8BFF",
                     width: 4,
@@ -296,25 +611,41 @@ async function start() {
                 }
             },
 
+
+            // ========================================
+            // РЕБРА СПІЛЬНИХ ПРЕДКІВ
+            // ========================================
+
             {
                 selector: "edge.compare-common",
+
                 style: {
-                    "line-color": "#3F8F4D",
+                    "line-color": "#8EAD91",
                     width: 4,
                     opacity: 1
                 }
             }
         ],
 
+
+        // ========================================
+        // РОЗТАШУВАННЯ ГРАФА
+        // ========================================
+
         layout: {
             name: "dagre",
+
             rankDir: "TB",
+
             nodeSep,
             rankSep,
             edgeSep,
+
             ranker: "network-simplex",
+
             animate: false,
             fit: true,
+
             padding: graphPadding
         },
 
@@ -322,7 +653,11 @@ async function start() {
         maxZoom: 3
     });
 
-    // Початкове наближення на телефоні
+
+    // ========================================
+    // ПОЧАТКОВЕ НАБЛИЖЕННЯ НА ТЕЛЕФОНІ
+    // ========================================
+
     if (isMobile) {
         requestAnimationFrame(() => {
             cy.zoom(cy.zoom() * 1.35);
@@ -330,13 +665,25 @@ async function start() {
         });
     }
 
-    // Забороняємо перетягування вузлів
+
+    // ========================================
+    // ЗАБОРОНА ПЕРЕТЯГУВАННЯ ВУЗЛІВ
+    // ========================================
+
     cy.nodes().ungrabify();
 
-    // Передаємо граф у graph.js
+
+    // ========================================
+    // ПЕРЕДАЧА ГРАФА В graph.js
+    // ========================================
+
     setGraph(cy, data);
 
-    // Вибір персонажа
+
+    // ========================================
+    // ВИБІР ПЕРСОНАЖА
+    // ========================================
+
     cy.on(
         "tap",
         'node[kind="character"]',
@@ -345,18 +692,29 @@ async function start() {
         }
     );
 
-    // Натискання на порожнє місце
+
+    // ========================================
+    // НАТИСКАННЯ НА ПОРОЖНЄ МІСЦЕ
+    // ========================================
+
     cy.on("tap", event => {
         if (event.target !== cy) return;
+
         clearSelection();
     });
 
-    // Пошук
-    const searchInput =
-        document.getElementById("searchInput");
 
-    const searchResults =
-        document.getElementById("searchResults");
+    // ========================================
+    // ПОШУК ПЕРСОНАЖІВ
+    // ========================================
+
+    const searchInput = document.getElementById(
+        "searchInput"
+    );
+
+    const searchResults = document.getElementById(
+        "searchResults"
+    );
 
     if (searchInput && searchResults) {
         searchInput.addEventListener("input", () => {
@@ -368,15 +726,19 @@ async function start() {
 
             if (!query) return;
 
-            const matches = data.characters.filter(character =>
-                character.name.toLowerCase().includes(query)
+            const matches = data.characters.filter(
+                character =>
+                    character.name.toLowerCase().includes(query)
             );
 
             if (matches.length === 0) {
                 const message = document.createElement("div");
+
                 message.className = "no-results";
                 message.textContent = "Нічого не знайдено";
+
                 searchResults.appendChild(message);
+
                 return;
             }
 
@@ -399,27 +761,37 @@ async function start() {
         });
     }
 
-    // Кнопки керування
-    const zoomInButton =
-        document.getElementById("zoomInButton");
 
-    const zoomOutButton =
-        document.getElementById("zoomOutButton");
+    // ========================================
+    // КНОПКИ КЕРУВАННЯ
+    // ========================================
 
-    const fitButton =
-        document.getElementById("fitButton");
+    const zoomInButton = document.getElementById(
+        "zoomInButton"
+    );
 
-    const focusButton =
-        document.getElementById("focusButton");
+    const zoomOutButton = document.getElementById(
+        "zoomOutButton"
+    );
 
-    const compareButton =
-        document.getElementById("compareButton");
+    const fitButton = document.getElementById(
+        "fitButton"
+    );
 
-    // Збільшення
+    const focusButton = document.getElementById(
+        "focusButton"
+    );
+
+    const compareButton = document.getElementById(
+        "compareButton"
+    );
+
+
     if (zoomInButton) {
         zoomInButton.addEventListener("click", () => {
             cy.zoom({
                 level: cy.zoom() * 1.2,
+
                 renderedPosition: {
                     x: cy.width() / 2,
                     y: cy.height() / 2
@@ -428,11 +800,12 @@ async function start() {
         });
     }
 
-    // Зменшення
+
     if (zoomOutButton) {
         zoomOutButton.addEventListener("click", () => {
             cy.zoom({
                 level: cy.zoom() / 1.2,
+
                 renderedPosition: {
                     x: cy.width() / 2,
                     y: cy.height() / 2
@@ -441,7 +814,7 @@ async function start() {
         });
     }
 
-    // Показати весь граф
+
     if (fitButton) {
         fitButton.addEventListener("click", () => {
             cy.fit(
@@ -456,18 +829,24 @@ async function start() {
         });
     }
 
-    // Швидко повернутися до вибраного персонажа
+
     if (focusButton) {
         focusButton.addEventListener("click", () => {
             zoomToSelected();
         });
     }
 
-    // Режим порівняння
+
+    // ========================================
+    // РЕЖИМ ПОРІВНЯННЯ
+    // ========================================
+
     if (compareButton) {
         compareButton.addEventListener("click", () => {
             const active =
-                !compareButton.classList.contains("compare-active");
+                !compareButton.classList.contains(
+                    "compare-active"
+                );
 
             compareButton.classList.toggle(
                 "compare-active",
@@ -482,12 +861,20 @@ async function start() {
         });
     }
 
-    // Позиція кнопок відносно інформаційної панелі
+
+    // ========================================
+    // ПОЗИЦІЯ КНОПОК ВІДНОСНО ПАНЕЛІ
+    // ========================================
+
     const info = document.getElementById("info");
     const controls = document.getElementById("controls");
 
     function updateControlsPosition() {
-        if (!info || !controls || window.innerWidth > 768) {
+        if (
+            !info ||
+            !controls ||
+            window.innerWidth > 768
+        ) {
             return;
         }
 
@@ -523,6 +910,14 @@ async function start() {
     }
 }
 
+
+// ========================================
+// ОБРОБКА ПОМИЛОК ЗАПУСКУ
+// ========================================
+
 start().catch(error => {
-    console.error("Помилка запуску:", error);
+    console.error(
+        "Помилка запуску:",
+        error
+    );
 });
